@@ -63,7 +63,7 @@ gradle :app:testDebugUnitTest
 - 唯一引入的第三方项目：[RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku)（Apache-2.0，root 权限通道，以依赖形式引入），完整许可文本见 [NOTICE](NOTICE)。
 - 传递依赖（AndroidX / Material / Kotlin / Coroutines 等）逐项清单见 [docs/DEPENDENCY_LICENSES.md](docs/DEPENDENCY_LICENSES.md)。
 - 分发 APK 时须提供与该 APK 对应的源码版本、`LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`。
-- APK 内 `assets/license/` 打包许可与源码获取说明；第三方许可材料目录见 [third_party/](third_party/)。
+- APK 内 `assets/license/` 打包许可与源码获取说明。
 
 ## 设计说明
 

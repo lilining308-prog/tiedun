@@ -63,7 +63,7 @@ gradle :app:testDebugUnitTest
 - The only third-party project introduced: [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku) (Apache-2.0, privileged command channel, included as a dependency); the full license text is in [NOTICE](NOTICE).
 - Transitive dependencies (AndroidX / Material / Kotlin / Coroutines, etc.) are itemized in [docs/DEPENDENCY_LICENSES.md](docs/DEPENDENCY_LICENSES.md).
 - Distributing the APK requires providing its corresponding source version, `LICENSE`, `NOTICE`, and `THIRD_PARTY_NOTICES.md`.
-- The APK embeds license and source-access materials under `assets/license/`; third-party license materials live in [third_party/](third_party/).
+- The APK embeds license and source-access materials under `assets/license/`.
 
 ## Design notes
 

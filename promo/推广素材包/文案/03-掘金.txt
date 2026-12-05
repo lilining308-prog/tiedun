@@ -13,6 +13,6 @@
 许可 MulanPSL-2.0（木兰宽松许可），LICENSE / NOTICE / 第三方声明 / 传递依赖清单都齐。欢迎基于源码修改扩展。
 
 仓库：https://github.com/lilining308-prog/tiedun
-Release（APK 按 stable/debug/archive 分类）：https://github.com/lilining308-prog/tiedun/releases/tag/v3.0
+Release（单一产物）：https://github.com/lilining308-prog/tiedun/releases/tag/v3.0
 
-配图建议：封面 cover-og + 主界面 + 无障碍服务截图
+配图建议：官网实机截图（promo/shots）+ 演示视频
