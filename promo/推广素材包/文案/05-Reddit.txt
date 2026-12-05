@@ -14,6 +14,6 @@ Includes blacklist shield, whitelist protection, continuous suppression, and a r
 PRs welcome. APKs are categorized: stable / debug / archive.
 
 Repo: https://github.com/lilining308-prog/tiedun
-Release: https://github.com/lilining308-prog/tiedun/releases/tag/v2.0
+Release: https://github.com/lilining308-prog/tiedun/releases/tag/v3.0
 
 Suggested images: cover-wide + main UI screenshot

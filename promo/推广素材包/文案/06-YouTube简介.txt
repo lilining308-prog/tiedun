@@ -7,6 +7,6 @@ tiedun 铁盾 · Android 设备防护与应急处理工具
 许可：MulanPSL-2.0（木兰宽松许可证第 2 版）。欢迎基于此修改扩展。
 
 仓库：https://github.com/lilining308-prog/tiedun
-Release 分类下载：https://github.com/lilining308-prog/tiedun/releases/tag/v2.0
+Release 分类下载：https://github.com/lilining308-prog/tiedun/releases/tag/v3.0
 
 #Android #OpenSource #FOSS #Shizuku

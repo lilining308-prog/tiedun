@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (C) 2026 liyan
  *
  * tiedun 铁盾 is licensed under Mulan PSL v2.
@@ -50,7 +50,7 @@ class DaemonService : Service() {
     private fun createChannel() {
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "锁机逃生守护",
+            "铁盾守护",
             NotificationManager.IMPORTANCE_LOW
         )
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
@@ -62,7 +62,7 @@ class DaemonService : Service() {
             PendingIntent.FLAG_IMMUTABLE
         )
         val notification: Notification = Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("锁机逃生已就绪")
+            .setContentTitle("铁盾已就绪")
             .setContentText("长按音量下 1.5s 或连按 4 次触发逃生 · 长按音量上 2s 紧急强停")
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentIntent(contentIntent)

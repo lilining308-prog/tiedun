@@ -12,7 +12,7 @@
 · 欢迎 Fork / PR
 
 安装包已分类（stable / debug / archive），Release 可直接下：
-https://github.com/lilining308-prog/tiedun/releases/tag/v2.0
+https://github.com/lilining308-prog/tiedun/releases/tag/v3.0
 
 仓库：https://github.com/lilining308-prog/tiedun
 
