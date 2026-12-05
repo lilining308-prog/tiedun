@@ -63,7 +63,7 @@ class DaemonService : Service() {
         )
         val notification: Notification = Notification.Builder(this, CHANNEL_ID)
             .setContentTitle("锁机逃生已就绪")
-            .setContentText("长按音量下 1.5s 或连按 4 次触发逃生")
+            .setContentText("长按音量下 1.5s 或连按 4 次触发逃生 · 长按音量上 2s 紧急强停")
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentIntent(contentIntent)
             .setOngoing(true)
@@ -80,7 +80,32 @@ class DaemonService : Service() {
         startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** 自愈：每 60 秒校验 ADB 守护，掉线就重拉（Shizuku 通道绑定调用方，App 被杀后需要重拉）。 */
+    private val rearm = object : Runnable {
+        override fun run() {
+            runCatching {
+                if (BuildConfig.ADB_GUARD && Prefs.adbGuardEnabled(this@DaemonService) &&
+                    !AdbGuardDaemon.isRunning(this@DaemonService)
+                ) {
+                    AdbGuardDaemon.start(this@DaemonService)
+                }
+            }
+            handler.postDelayed(this, 60_000L)
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        handler.removeCallbacks(rearm)
+        handler.post(rearm)
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(rearm)
+        super.onDestroy()
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 }

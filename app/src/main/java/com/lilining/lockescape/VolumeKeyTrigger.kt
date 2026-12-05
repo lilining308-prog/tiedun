@@ -41,6 +41,7 @@ class VolumeKeyTrigger(
         }
 
         val scheduleLongPress = keyCode == KEY_VOLUME_DOWN && !volumeDownPressed
+        val scheduleEmergency = keyCode == KEY_VOLUME_UP && !volumeUpPressed
         if (keyCode == KEY_VOLUME_DOWN) {
             volumeDownPressed = true
         } else if (keyCode == KEY_VOLUME_UP) {
@@ -62,12 +63,14 @@ class VolumeKeyTrigger(
         return Decision(
             scheduleLongPress = scheduleLongPress,
             cancelLongPress = false,
-            triggerEscape = triggerEscape
+            triggerEscape = triggerEscape,
+            scheduleEmergency = scheduleEmergency
         )
     }
 
     fun onVolumeUp(keyCode: Int): Decision {
         val cancelLongPress = keyCode == KEY_VOLUME_DOWN && volumeDownPressed
+        val cancelEmergency = keyCode == KEY_VOLUME_UP && volumeUpPressed
         if (keyCode == KEY_VOLUME_DOWN) {
             volumeDownPressed = false
         } else if (keyCode == KEY_VOLUME_UP) {
@@ -76,7 +79,8 @@ class VolumeKeyTrigger(
         return Decision(
             scheduleLongPress = false,
             cancelLongPress = cancelLongPress,
-            triggerEscape = false
+            triggerEscape = false,
+            cancelEmergency = cancelEmergency
         )
     }
 
@@ -88,7 +92,9 @@ class VolumeKeyTrigger(
     data class Decision(
         val scheduleLongPress: Boolean,
         val cancelLongPress: Boolean,
-        val triggerEscape: Boolean
+        val triggerEscape: Boolean,
+        val scheduleEmergency: Boolean = false,
+        val cancelEmergency: Boolean = false
     )
 
     companion object {
@@ -97,6 +103,7 @@ class VolumeKeyTrigger(
         const val TRIGGER_COUNT = 4
         const val TRIGGER_WINDOW_MS = 1500L
         const val LONG_PRESS_MS = 1500L
+        const val EMERGENCY_PRESS_MS = 2000L
 
         const val MIN_TRIGGER_COUNT = 2
         const val MAX_TRIGGER_COUNT = 10

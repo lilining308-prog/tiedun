@@ -45,6 +45,8 @@ class EscapeAccessibilityService : AccessibilityService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var shieldRepository: ShieldRepository
     private var longPressTask: Runnable? = null
+    private var emergencyTask: Runnable? = null
+    private val rescueOverlay by lazy { RescueOverlay(this) }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -88,6 +90,11 @@ class EscapeAccessibilityService : AccessibilityService() {
                     longPressTask = Runnable { triggerEscape() }
                     handler.postDelayed(longPressTask!!, Prefs.longPressMs(this))
                 }
+                if (decision.scheduleEmergency) {
+                    cancelEmergency()
+                    emergencyTask = Runnable { triggerEmergency() }
+                    handler.postDelayed(emergencyTask!!, VolumeKeyTrigger.EMERGENCY_PRESS_MS)
+                }
                 if (decision.triggerEscape) {
                     triggerEscape()
                 }
@@ -96,6 +103,9 @@ class EscapeAccessibilityService : AccessibilityService() {
                 val decision = volumeKeyTrigger.onVolumeUp(event.keyCode)
                 if (decision.cancelLongPress) {
                     cancelLongPress()
+                }
+                if (decision.cancelEmergency) {
+                    cancelEmergency()
                 }
             }
         }
@@ -106,6 +116,174 @@ class EscapeAccessibilityService : AccessibilityService() {
     private fun cancelLongPress() {
         longPressTask?.let { handler.removeCallbacks(it) }
         longPressTask = null
+    }
+
+    private fun cancelEmergency() {
+        emergencyTask?.let { handler.removeCallbacks(it) }
+        emergencyTask = null
+    }
+
+    /**
+     * 紧急模式（长按音量上 2 秒）：不经确认界面，直接强制停止当前锁定的应用，
+     * 随后发出带“打开逃生页面”入口与操作提示的通知。
+     * 只执行 force-stop（不卸载、不禁用）；受安全校验保护的包一律不动。
+     */
+    private fun triggerEmergency() {
+        cancelEmergency()
+        val target = resolveTarget()
+        if (target == null) {
+            runCatching { Prefs.addEscapeLog(this, "紧急模式：无有效锁定目标") }
+            postEmergencyNotification(null, false, "")
+            showRescueOverlay(null)
+            return
+        }
+        val (ok, msg) = forceStopHard(target)
+        if (!ok) {
+            showRescueOverlay(target)
+        }
+        runCatching {
+            Prefs.addEscapeLog(this, "紧急模式：强停 $target -> ${if (ok) "成功（$msg）" else "失败：$msg"}")
+        }
+        postEmergencyNotification(target, ok, msg)
+        // 延迟复检：3 秒后再验尸，防目标借服务/广播复活；
+        // 复活则再来一轮强杀并上救援面板，通知改写为最终判定。
+        handler.postDelayed({
+            runCatching {
+                if (isPackageDead(target)) {
+                    Prefs.addEscapeLog(this, "紧急模式：3 秒复检确认 $target 已停止")
+                    postEmergencyNotification(target, true, "3 秒复检确认停止")
+                } else {
+                    Prefs.addEscapeLog(this, "紧急模式：3 秒复检发现 $target 复活，再次强杀")
+                    val (ok2, msg2) = forceStopHard(target)
+                    showRescueOverlay(target)
+                    postEmergencyNotification(
+                        target,
+                        ok2,
+                        "复检发现复活，已再次强杀（$msg2）"
+                    )
+                }
+            }
+        }, VERIFY_DELAY_MS)
+    }
+
+    /**
+     * 解析处置目标：优先无障碍事件跟踪到的前台包；
+     * 弹窗/悬浮层锁定（不触发 WINDOW_STATE_CHANGED）时扫描当前窗口列表，
+     * 取最上层可疑包 —— 修“病毒还在前台却识别不到”。
+     */
+    private fun resolveTarget(): String? {
+        val tracked = Prefs.currentTopPackage(this)
+        if (isEligibleTarget(tracked)) return tracked
+        runCatching {
+            for (w in windows.sortedByDescending { it.layer }) {
+                val pkg = w.root?.packageName?.toString() ?: continue
+                if (isEligibleTarget(pkg)) return pkg
+            }
+        }
+        return null
+    }
+
+    private fun isEligibleTarget(pkg: String?): Boolean {
+        if (pkg.isNullOrBlank() || pkg == packageName) return false
+        if (AppSafety.isDefaultWhitelistedPackage(pkg)) return false
+        val policy = ProtectedTargets.from(this)
+        if (pkg == policy.inputMethodPackage || AppSafety.isProtectedPackage(pkg)) return false
+        return Prefs.canActOn(this, pkg)
+    }
+
+    /** 兜底：页面弹不出来时上悬浮救援面板（压在病毒悬浮层之上保住前台）。 */
+    private fun showRescueOverlay(target: String?) {
+        runCatching {
+            rescueOverlay.show(
+                target = target,
+                onForceStop = { pkg -> forceStopHard(pkg).first },
+                onOpenConsole = {
+                    runCatching {
+                        startActivity(
+                            Intent(this, EscapeActivity::class.java).apply {
+                                addFlags(
+                                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                )
+                            }
+                        )
+                    }
+                },
+                onClose = { rescueOverlay.dismiss() }
+            )
+        }
+    }
+
+    /**
+     * 强停升级链：标准 am force-stop 失败（或目标仍存活）时，
+     * 直接上最暴力的 SIGKILL 全进程链（kill -9，两轮补杀）。
+     * 判定不看命令返回值：停止之后立刻查看，以实际进程消失为准。
+     */
+    private fun forceStopHard(target: String): Pair<Boolean, String> {
+        val (stdOk, stdMsg) = runCatching {
+            ShellExecutor.execute("am force-stop $target", ShellExecutor.Mode.AUTO)
+        }.getOrElse { false to (it.message ?: "异常") }
+        if (awaitDead(target)) return true to "am force-stop"
+        runCatching { ShellExecutor.execute(killChainCommand(target), ShellExecutor.Mode.AUTO) }
+        return if (awaitDead(target)) {
+            true to "SIGKILL 强杀"
+        } else {
+            false to "force-stop：$stdMsg"
+        }
+    }
+
+    /**
+     * 停止后立刻查看：1 秒内每 250ms 验尸，进程消失即判成功。
+     * 修正“成功的说失败 / 失败的说成功”——只以实际进程状态为判据。
+     */
+    private fun awaitDead(target: String): Boolean {
+        repeat(4) {
+            if (isPackageDead(target)) return true
+            java.lang.Thread.sleep(250)
+        }
+        return isPackageDead(target)
+    }
+
+    /** 验尸：包名下已无任何进程。 */
+    private fun isPackageDead(target: String): Boolean {
+        val (ok, out) = runCatching {
+            ShellExecutor.execute("pidof $target 2>/dev/null || true", ShellExecutor.Mode.AUTO)
+        }.getOrElse { false to "?" }
+        return ok && out.trim().isEmpty()
+    }
+
+    /** 紧急模式通知：处置结果 + “打开逃生页面”入口 + 页面没弹出时的兜底提示。 */
+    private fun postEmergencyNotification(target: String?, ok: Boolean, msg: String) {
+        runCatching {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(
+                NotificationChannel(ESCAPE_CHANNEL_ID, "逃生控制台", NotificationManager.IMPORTANCE_HIGH)
+            )
+            val intent = Intent(this, EscapeActivity::class.java).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+            }
+            val pi = PendingIntent.getActivity(
+                this, 1, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val title = "铁盾 · 紧急模式：命令成功执行"
+            val body = "点击打开逃生页面。如果没有出来，长按音量上键直接强制停止。"
+            val notification = Notification.Builder(this, ESCAPE_CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_dialog_alert)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(Notification.BigTextStyle().bigText(body))
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setPriority(Notification.PRIORITY_HIGH)
+                .setFullScreenIntent(pi, true)
+                .setAutoCancel(true)
+                .build()
+            nm.notify(ESCAPE_NOTIFICATION_ID + 1, notification)
+        }
     }
 
     private fun triggerEscape() {
@@ -142,6 +320,9 @@ class EscapeAccessibilityService : AccessibilityService() {
         }
         Log.i(TAG, "triggerEscape: startActivity=$started, posting full-screen notification fallback")
         postEscapeFullScreenNotification(intent)
+        if (!started) {
+            showRescueOverlay(resolveTarget())
+        }
     }
 
     private fun postEscapeFullScreenNotification(intent: Intent) {
@@ -161,7 +342,11 @@ class EscapeAccessibilityService : AccessibilityService() {
             val notification = Notification.Builder(this, ESCAPE_CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_dialog_alert)
                 .setContentTitle("铁盾：逃生触发")
-                .setContentText("点击打开逃生控制台")
+                .setContentText("点击打开逃生控制台。如果没有出来，长按音量上键直接强制停止。")
+                .setStyle(
+                    Notification.BigTextStyle()
+                        .bigText("点击打开逃生控制台。如果没有出来，长按音量上键直接强制停止。")
+                )
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setPriority(Notification.PRIORITY_HIGH)
                 .setFullScreenIntent(pi, true)
@@ -224,6 +409,7 @@ class EscapeAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         cancelLongPress()
         serviceScope.cancel()
+        runCatching { rescueOverlay.dismiss() }
         super.onDestroy()
     }
 
@@ -231,5 +417,15 @@ class EscapeAccessibilityService : AccessibilityService() {
         private const val TAG = "TiedunEscape"
         const val ESCAPE_CHANNEL_ID = "tiedun_escape"
         const val ESCAPE_NOTIFICATION_ID = 0x746965
+
+        /** 紧急模式延迟复检间隔：强停后 3 秒再验尸确认。 */
+        const val VERIFY_DELAY_MS = 3000L
+
+        /** 暴力强杀链：am kill + 两轮 SIGKILL（kill -9）扫射目标全部进程。 */
+        internal fun killChainCommand(target: String): String =
+            "am kill $target 2>/dev/null; " +
+                "for p in \$(pidof $target 2>/dev/null); do kill -9 \$p 2>/dev/null; done; " +
+                "sleep 1; " +
+                "for p in \$(pidof $target 2>/dev/null); do kill -9 \$p 2>/dev/null; done"
     }
 }

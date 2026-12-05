@@ -130,18 +130,18 @@ class MainActivity : AppCompatActivity() {
         if (BuildConfig.ADB_GUARD) {
             binding.cardAdbGuard.visibility = android.view.View.VISIBLE
             binding.btnAdbGuard.setOnClickListener {
-                if (AdbGuardDaemon.isRunning()) {
-                    AdbGuardDaemon.stop()
+                if (AdbGuardDaemon.isRunning(this)) {
+                    AdbGuardDaemon.stop(this)
                     Prefs.saveAdbGuardEnabled(this, false)
                     Prefs.saveAdbGuardRunning(this, false)
                     Prefs.addEscapeLog(this, "停止 ADB 无障碍守护")
                     toast("ADB 守护已停止")
                 } else {
-                    val started = AdbGuardDaemon.start()
+                    val started = AdbGuardDaemon.start(this)
                     Prefs.saveAdbGuardEnabled(this, started)
                     Prefs.saveAdbGuardRunning(this, started)
                     if (started) {
-                        Prefs.addEscapeLog(this, "启动 ADB 无障碍守护（Shizuku）")
+                        Prefs.addEscapeLog(this, "启动 ADB 无障碍守护（${AdbGuardDaemon.channelLabel()}）")
                         toast("ADB 守护已启动，每 2 秒自动锁定无障碍")
                     } else {
                         toast("无法启动 ADB 守护：Shizuku 未授权，已为你弹出授权框")
@@ -160,7 +160,7 @@ class MainActivity : AppCompatActivity() {
             RootMonitorDaemon.start(this)
         }
         if (BuildConfig.ADB_GUARD && Prefs.adbGuardEnabled(this)) {
-            AdbGuardDaemon.start()
+            AdbGuardDaemon.start(this)
             Prefs.saveAdbGuardRunning(this, true)
         }
     }
@@ -201,7 +201,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnRootDaemon.text = if (rootRunning) "停止 Root 守护监听" else "启动 Root 守护监听"
 
         if (BuildConfig.ADB_GUARD) {
-            val guardRunning = AdbGuardDaemon.isRunning()
+            val guardRunning = AdbGuardDaemon.isRunning(this)
             binding.btnAdbGuard.text = if (guardRunning) "停止 ADB 无障碍守护" else "启动 ADB 无障碍守护"
             binding.tvAdbGuardStatus.text =
                 "ADB 守护：" + (if (guardRunning) "运行中（每 2 秒校验）" else "未运行")
