@@ -3,17 +3,17 @@ Copyright (C) 2026 liyan
 
 本项目（tiedun 铁盾）以木兰宽松许可证第 2 版（Mulan PSL v2，SPDX: MulanPSL-2.0）发布，许可证全文见本仓库根目录 LICENSE 文件。
 
-重要声明：本项目未复制、改写或翻译任何上游项目代码；除下述以依赖形式引入的 Shizuku 外，全部代码为本项目原创。
-
-历史版本说明：deliverables/ 与 apk/ 中以 GPL-3.0 发布的历史二进制与源码包，其 GPL-3.0 授权永久有效、不可撤销；自本次换标起的新版本以 MulanPSL-2.0 授权。
-
-本项目以依赖形式引入以下第三方开源项目。其版权归其各自作者所有，按其许可证要求保留声明与许可文本。
+本项目以依赖形式引入以下第三方开源项目，按其许可证要求保留版权声明与许可文本：
 
 ================================================================
-1. Shizuku（root 权限通道，以依赖形式引入）
+Shizuku（root 权限通道，以依赖形式引入）
 ================================================================
 - 项目：https://github.com/RikkaApps/Shizuku
 - 许可证：Apache License, Version 2.0（Apache-2.0）
+- 版权归属：Shizuku 项目作者（RikkaApps）
+- 说明：Shizuku 仓库无独立 NOTICE 文件；Apache-2.0 再分发义务落实为保留本版权声明，并在分发物中附带以下完整许可文本。
+
+Apache License, Version 2.0（Apache-2.0）
 - 版权归属：Shizuku 项目作者（RikkaApps）
 - NOTICE 说明：经核实，Shizuku 仓库根目录不包含独立 NOTICE 文件（仅含 LICENSE），因此无 Apache NOTICE 文本可供保留；Apache-2.0 的再分发义务落实为保留本声明中的版权归属信息，并在分发物中附带 Apache-2.0 许可证全文。
 - 义务：Apache-2.0 要求保留版权、专利、商标与归属声明，并在分发物中附带许可证副本。以下为该上游项目完整 Apache-2.0 许可文本：
@@ -219,9 +219,3 @@ Apache License
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
-
-================================================================
-附注
-================================================================
-1. 本 NOTICE 文件随项目分发，不得移除。
-2. 本仓库所有源码文件均保留各自的版权与许可证头注释（MulanPSL-2.0 标准头 + SPDX 标识），未作删除。
