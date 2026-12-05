@@ -17,9 +17,15 @@
 package com.lilining.lockescape
 
 import android.accessibilityservice.AccessibilityService
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
+import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import kotlinx.coroutines.CoroutineScope
@@ -45,6 +51,17 @@ class EscapeAccessibilityService : AccessibilityService() {
         shieldRepository = ShieldRepository(this)
         // 启动前台保活服务
         startForegroundService(Intent(this, DaemonService::class.java))
+        // MIUI/HyperOS 默认静默拦截后台弹出 Activity（appops 10021），
+        // 有 root/Shizuku 通道时自动放开，保证锁机时触发的控制台能真正弹出。
+        serviceScope.launch {
+            val result = runCatching {
+                ShellExecutor.execute(
+                    "appops set $packageName 10021 allow",
+                    Prefs.executionMode(this@EscapeAccessibilityService)
+                )
+            }
+            Log.i(TAG, "appops 10021 grant: ${result.getOrNull() ?: result.exceptionOrNull()?.message}")
+        }
     }
 
     override fun onKeyEvent(event: KeyEvent?): Boolean {
@@ -53,6 +70,10 @@ class EscapeAccessibilityService : AccessibilityService() {
         val isVolumeKey = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
                 event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
         if (!isVolumeKey) return false
+        Log.i(
+            TAG,
+            "volume key: code=${event.keyCode} action=${event.action} repeat=${event.repeatCount} eventTime=${event.eventTime}"
+        )
 
         when (event.action) {
             KeyEvent.ACTION_DOWN -> {
@@ -90,10 +111,64 @@ class EscapeAccessibilityService : AccessibilityService() {
     private fun triggerEscape() {
         cancelLongPress()
         volumeKeyTrigger.resetAfterTrigger()
-        val intent = Intent(this, EscapeActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        Log.i(TAG, "triggerEscape: volume trigger fired, launching EscapeActivity")
+        runCatching { Prefs.addEscapeLog(this, "音量触发：弹出逃生控制台") }
+        // 息屏/打盹时先把屏幕点亮，否则控制台弹了也是黑屏
+        runCatching {
+            val pm = getSystemService(PowerManager::class.java)
+            @Suppress("DEPRECATION")
+            val wl = pm.newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or
+                    PowerManager.ACQUIRE_CAUSES_WAKEUP or
+                    PowerManager.ON_AFTER_RELEASE,
+                "tiedun:escape"
+            )
+            wl.acquire(10_000L)
         }
-        startActivity(intent)
+        val intent = Intent(this, EscapeActivity::class.java).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            )
+        }
+        // 双通道弹出：直接 startActivity + 全屏意图通知兜底。
+        // MIUI 后台弹出拦截 / 息屏 / 锁屏覆盖等场景下，全屏意图由系统强制拉起控制台。
+        val started = runCatching {
+            startActivity(intent)
+            true
+        }.getOrElse { e ->
+            Log.e(TAG, "startActivity failed: ${e.message}")
+            false
+        }
+        Log.i(TAG, "triggerEscape: startActivity=$started, posting full-screen notification fallback")
+        postEscapeFullScreenNotification(intent)
+    }
+
+    private fun postEscapeFullScreenNotification(intent: Intent) {
+        runCatching {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(
+                NotificationChannel(
+                    ESCAPE_CHANNEL_ID,
+                    "逃生控制台",
+                    NotificationManager.IMPORTANCE_HIGH
+                )
+            )
+            val pi = PendingIntent.getActivity(
+                this, 0, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val notification = Notification.Builder(this, ESCAPE_CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_dialog_alert)
+                .setContentTitle("铁盾：逃生触发")
+                .setContentText("点击打开逃生控制台")
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setPriority(Notification.PRIORITY_HIGH)
+                .setFullScreenIntent(pi, true)
+                .setAutoCancel(true)
+                .build()
+            nm.notify(ESCAPE_NOTIFICATION_ID, notification)
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -150,5 +225,11 @@ class EscapeAccessibilityService : AccessibilityService() {
         cancelLongPress()
         serviceScope.cancel()
         super.onDestroy()
+    }
+
+    companion object {
+        private const val TAG = "TiedunEscape"
+        const val ESCAPE_CHANNEL_ID = "tiedun_escape"
+        const val ESCAPE_NOTIFICATION_ID = 0x746965
     }
 }

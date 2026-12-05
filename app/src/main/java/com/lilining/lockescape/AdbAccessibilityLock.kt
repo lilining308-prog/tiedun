@@ -47,17 +47,32 @@ object AdbAccessibilityLock {
     }
 
     /**
+     * 统一执行入口：优先 Shizuku；Shizuku 不可用时回退 ShellExecutor
+     * （root 对应用可见的设备可直接 su），避免“只认 Shizuku”造成通道死锁。
+     */
+    private fun exec(command: String): ShizukuProcess.CmdResult =
+        if (isShizukuReady()) {
+            ShizukuProcess.runForOutput(command)
+        } else {
+            val (ok, output) = ShellExecutor.execute(command, ShellExecutor.Mode.AUTO)
+            ShizukuProcess.CmdResult(ok, output)
+        }
+
+    private fun channelHint(get: ShizukuProcess.CmdResult): String =
+        "执行通道不可用：请点「2. 授权 Shizuku」并允许" +
+            (if (get.output.isNotBlank()) "（${get.output}）" else "")
+
+    /**
      * 锁定：把本应用无障碍服务写入 enabled_accessibility_services。
-     * 读取与写入各走一次 ShizukuProcess（写入与启用合并为单条命令）。
+     * 读取与写入各走一次执行通道（写入与启用合并为单条命令）。
      */
     fun lock(): Result {
-        if (!isShizukuReady()) return Result(false, "Shizuku 未就绪，可手动执行 adb 命令")
-        val get = ShizukuProcess.runForOutput("settings get " + SERVICES_SETTING)
-        if (!get.ok) return Result(false, "读取无障碍设置失败：" + get.output)
+        val get = exec("settings get " + SERVICES_SETTING)
+        if (!get.ok) return Result(false, channelHint(get))
         val current = normalizeServices(get.output)
         if (containsOwn(current)) return Result(true, "无障碍已处于锁定状态")
         val next = mergeServiceEntry(current, SERVICE_COMPONENT)
-        val put = ShizukuProcess.runForOutput(
+        val put = exec(
             "settings put " + SERVICES_SETTING + " \"" + next + "\" &&" +
                 " settings put " + ENABLED_SETTING + " 1"
         )
@@ -67,13 +82,12 @@ object AdbAccessibilityLock {
 
     /** 解除锁定：仅移除本应用的条目，保留其它应用无障碍服务。 */
     fun unlock(): Result {
-        if (!isShizukuReady()) return Result(false, "Shizuku 未就绪")
-        val get = ShizukuProcess.runForOutput("settings get " + SERVICES_SETTING)
-        if (!get.ok) return Result(false, "读取无障碍设置失败：" + get.output)
+        val get = exec("settings get " + SERVICES_SETTING)
+        if (!get.ok) return Result(false, channelHint(get))
         val current = normalizeServices(get.output)
         if (!containsOwn(current)) return Result(true, "未处于锁定状态")
         val remaining = removeServiceEntry(current, PKG)
-        val put = ShizukuProcess.runForOutput(
+        val put = exec(
             "settings put " + SERVICES_SETTING + " \"" + remaining + "\""
         )
         return if (put.ok) Result(true, "已解除 ADB 式无障碍锁定")
@@ -81,7 +95,7 @@ object AdbAccessibilityLock {
     }
 
     fun isLocked(): Boolean {
-        val get = ShizukuProcess.runForOutput("settings get " + SERVICES_SETTING)
+        val get = exec("settings get " + SERVICES_SETTING)
         return get.ok && containsOwn(normalizeServices(get.output))
     }
 

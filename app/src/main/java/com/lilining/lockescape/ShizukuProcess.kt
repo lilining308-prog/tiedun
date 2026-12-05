@@ -48,6 +48,35 @@ internal object ShizukuProcess {
 
     data class CmdResult(val ok: Boolean, val output: String)
 
+    /**
+     * 等待进程退出（带超时）。
+     *
+     * 不能用 java.lang.Process.waitFor(timeout)：ShizukuRemoteProcess 的
+     * exitValue() 在“未退出”时抛 IllegalArgumentException（而非本地进程的
+     * IllegalThreadStateException），默认轮询实现会被异常瞬间打断，表现为
+     * “命令刚发出去就报 8 秒超时”。这里显式轮询两种异常形态。
+     */
+    private fun waitExited(p: Process, timeoutMs: Long): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (true) {
+            try {
+                p.exitValue()
+                return true
+            } catch (_: IllegalThreadStateException) {
+                // 本地进程：仍在运行
+            } catch (e: Throwable) {
+                // ShizukuRemoteProcess：“process hasn't exited” = 仍在运行
+                if ("hasn't exited" !in (e.message ?: "")) return true
+            }
+            if (System.currentTimeMillis() >= deadline) return false
+            try {
+                Thread.sleep(40)
+            } catch (_: InterruptedException) {
+                return false
+            }
+        }
+    }
+
     /** 同步执行命令并回收输出：双路排空 + 超时销毁。 */
     fun runForOutput(command: String, timeoutMs: Long = 8000L): CmdResult {
         val process = spawnShell(command) ?: return CmdResult(false, "Shizuku newProcess 不可用")
@@ -55,9 +84,7 @@ internal object ShizukuProcess {
         val errBuf = StringBuilder()
         val outThread = drain(process.inputStream, outBuf)
         val errThread = drain(process.errorStream, errBuf)
-        val finished = runCatching {
-            process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
-        }.getOrDefault(false)
+        val finished = runCatching { waitExited(process, timeoutMs) }.getOrDefault(false)
         if (!finished) {
             runCatching { process.destroyForcibly() }
             return CmdResult(false, "命令超时（" + timeoutMs + "ms）")

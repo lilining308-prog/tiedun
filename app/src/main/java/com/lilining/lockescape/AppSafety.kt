@@ -33,7 +33,10 @@ object AppSafety {
         "moe.shizuku.manager",
         "com.android.launcher3",
         "com.google.android.apps.nexuslauncher",
-        "com.google.android.gms"
+        "com.google.android.gms",
+        // HyperOS / MIUI 系统界面（音量面板、锁屏宿主）：强停会打断音量键触发链路
+        "miui.systemui.plugin",
+        "com.miui.systemui"
     )
 
     private val DEFAULT_WHITELIST_PACKAGES = setOf(

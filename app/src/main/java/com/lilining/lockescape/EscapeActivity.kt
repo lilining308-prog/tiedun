@@ -61,8 +61,23 @@ class EscapeActivity : Activity() {
         binding = ActivityEscapeBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        // 保持屏幕常亮，防止锁机病毒熄屏
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // 锁屏弹出三保险：manifest 属性 + API 27+ 运行时开关 + 窗口旗标
+        android.util.Log.i("TiedunEscape", "EscapeActivity onCreate: showWhenLocked/turnScreenOn enabled")
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        }
+        window.addFlags(
+            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+        )
+
+        // 若走了全屏通知兜底，控制台已显示，收掉通知
+        runCatching {
+            (getSystemService(android.app.NotificationManager::class.java))
+                .cancel(EscapeAccessibilityService.ESCAPE_NOTIFICATION_ID)
+        }
 
         // 设备被锁屏时自动请求解锁（配合 showWhenLocked / turnScreenOn）
         dismissKeyguard()

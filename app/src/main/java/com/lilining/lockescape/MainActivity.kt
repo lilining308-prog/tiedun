@@ -109,14 +109,12 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnAdbLock.setOnClickListener {
             val locked = AdbAccessibilityLock.isLocked()
-            if (locked) {
-                val r = AdbAccessibilityLock.unlock()
-                Prefs.addEscapeLog(this, "ADB 无障碍解锁：${r.message}")
-                toast(r.message)
-            } else {
-                val r = AdbAccessibilityLock.lock()
-                Prefs.addEscapeLog(this, "ADB 无障碍锁定：${r.message}")
-                toast(r.message)
+            val r = if (locked) AdbAccessibilityLock.unlock() else AdbAccessibilityLock.lock()
+            Prefs.addEscapeLog(this, if (locked) "ADB 无障碍解锁：${r.message}" else "ADB 无障碍锁定：${r.message}")
+            toast(r.message)
+            if (!r.ok && !AdbAccessibilityLock.isShizukuReady()) {
+                // 通道全断的最大原因：Shizuku 未授权。直接弹授权框，用户点一次“允许”即通。
+                requestShizukuPermission()
             }
             refreshStatus()
         }
@@ -146,7 +144,8 @@ class MainActivity : AppCompatActivity() {
                         Prefs.addEscapeLog(this, "启动 ADB 无障碍守护（Shizuku）")
                         toast("ADB 守护已启动，每 2 秒自动锁定无障碍")
                     } else {
-                        toast("无法启动 ADB 守护，请检查 Shizuku 就绪")
+                        toast("无法启动 ADB 守护：Shizuku 未授权，已为你弹出授权框")
+                        requestShizukuPermission()
                     }
                 }
                 refreshStatus()
@@ -173,12 +172,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
+        runCatching { Shizuku.addRequestPermissionResultListener(shizukuPermissionListener) }
     }
 
     override fun onStop() {
         super.onStop()
-        Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
+        runCatching { Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener) }
     }
 
     private fun refreshStatus() {
@@ -194,7 +193,6 @@ class MainActivity : AppCompatActivity() {
         val rootRunning = RootMonitorDaemon.isRunning()
         binding.tvRootDaemonStatus.text = buildString {
             append("Root 守护：").append(if (rootRunning) "运行中" else "未运行")
-            append(" · 无障碍锁定：").append(if (Prefs.rootKeeperEnabled(this@MainActivity)) "开启" else "关闭")
             val fg = RootMonitorDaemon.lastForegroundPackage(this@MainActivity)
             if (fg.isNotBlank()) append("\nRoot 观测前台：").append(fg)
             val keeperLog = RootMonitorDaemon.keeperLog(this@MainActivity)
@@ -206,29 +204,30 @@ class MainActivity : AppCompatActivity() {
             val guardRunning = AdbGuardDaemon.isRunning()
             binding.btnAdbGuard.text = if (guardRunning) "停止 ADB 无障碍守护" else "启动 ADB 无障碍守护"
             binding.tvAdbGuardStatus.text =
-                "ADB 守护：" + (if (guardRunning) "运行中（每 2 秒校验）" else "未运行") +
-                    " · Shizuku：" + (if (AdbAccessibilityLock.isShizukuReady()) "就绪" else "未就绪")
+                "ADB 守护：" + (if (guardRunning) "运行中（每 2 秒校验）" else "未运行")
             Prefs.saveAdbGuardRunning(this, guardRunning)
         }
 
         val adbLocked = AdbAccessibilityLock.isLocked()
         binding.btnAdbLock.text = if (adbLocked) "解除 ADB 无障碍锁定" else "ADB 无障碍锁定"
-        binding.tvAdbLockStatus.text = buildString {
-            append("ADB/Shizuku 锁定：").append(if (adbLocked) "已锁定" else "未锁定")
-            append(" · Shizuku：").append(if (AdbAccessibilityLock.isShizukuReady()) "就绪" else "未就绪")
-        }
+        binding.tvAdbLockStatus.text =
+            "ADB/Shizuku 锁定：" + (if (adbLocked) "已锁定" else "未锁定")
     }
+
+    /** Shizuku 就绪判定：binder 掉线 / 未授权 / 服务异常一律视为未就绪，绝不抛出。 */
+    private fun shizukuReadySafe(): Boolean = runCatching {
+        Shizuku.pingBinder() && (Shizuku.isPreV11() ||
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED)
+    }.getOrDefault(false)
 
     private fun channelStatusText(): String {
         val mode = Prefs.executionMode(this)
-        val shizukuReady = Shizuku.pingBinder() && (Shizuku.isPreV11() ||
-            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED)
+        val shizukuReady = shizukuReadySafe()
         val root = RootChannel.probe()
         return buildString {
-            append("执行模式：")
+            append("执行通道：")
             append(if (mode == ShellExecutor.Mode.ROOT) "root 优先" else "自动（Shizuku 优先）")
             append(" · Root：").append(root.message)
-            append(if (shizukuReady) " · Shizuku 就绪" else " · 需要 Shizuku 或 root")
         }
     }
 
@@ -277,28 +276,32 @@ class MainActivity : AppCompatActivity() {
         return enabled.any { it.resolveInfo.serviceInfo.packageName == packageName }
     }
 
-    private fun shizukuStatusText(): String = when {
-        Shizuku.pingBinder() && Shizuku.isPreV11() -> "Shizuku：已连接（系统授予）"
-        Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED ->
-            "Shizuku：已连接 + 已授权"
-        Shizuku.pingBinder() -> "Shizuku：已连接，未授权"
-        else -> "Shizuku：未连接（需安装 Shizuku 并以 adb/root 启动）"
-    }
+    private fun shizukuStatusText(): String = runCatching {
+        when {
+            Shizuku.pingBinder() && Shizuku.isPreV11() -> "Shizuku：已连接（系统授予）"
+            Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED ->
+                "Shizuku：已连接 + 已授权"
+            Shizuku.pingBinder() -> "Shizuku：已连接，未授权"
+            else -> "Shizuku：未连接（需安装 Shizuku 并以 adb/root 启动）"
+        }
+    }.getOrDefault("Shizuku：未连接（需安装 Shizuku 并以 adb/root 启动）")
 
     private fun requestShizukuPermission() {
-        if (!Shizuku.pingBinder()) {
-            toast("Shizuku 未运行，请先通过 adb 或 root 启动 Shizuku")
-            return
-        }
-        if (Shizuku.isPreV11()) {
-            toast("Shizuku 为系统授予模式，无需额外授权")
-            return
-        }
-        if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
-            Shizuku.requestPermission(0)
-        } else {
-            toast("Shizuku 已有权限")
-        }
+        runCatching {
+            if (!Shizuku.pingBinder()) {
+                toast("Shizuku 未运行，请先通过 adb 或 root 启动 Shizuku")
+                return
+            }
+            if (Shizuku.isPreV11()) {
+                toast("Shizuku 为系统授予模式，无需额外授权")
+                return
+            }
+            if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+                Shizuku.requestPermission(0)
+            } else {
+                toast("Shizuku 已有权限")
+            }
+        }.onFailure { toast("Shizuku 调用失败：" + (it.message ?: "未知错误")) }
     }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()

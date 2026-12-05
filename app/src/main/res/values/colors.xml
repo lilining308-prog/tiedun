@@ -43,4 +43,12 @@
     <color name="chip_blue_bg">#CCE8E0</color>
     <color name="chip_green_bg">#CCE8E0</color>
     <color name="chip_red_bg">#FFEDEA</color>
+    <!-- 首页重绘：Hero / 终端 / 危险区 -->
+    <color name="hero_start">#052E25</color>
+    <color name="hero_end">#0E7C6B</color>
+    <color name="hero_text">#FFFFFF</color>
+    <color name="hero_text_dim">#B3FFFFFF</color>
+    <color name="term_bg">#10151A</color>
+    <color name="term_green">#7DE2B8</color>
+    <color name="danger_surface">#FFF1EE</color>
 </resources>

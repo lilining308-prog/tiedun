@@ -47,6 +47,9 @@ object ShellExecutor {
     fun uninstall(ctx: Context, pkg: String, mode: Mode = Mode.AUTO): Pair<Boolean, String> =
         buildUninstallCommand(pkg, ProtectedTargets.from(ctx))?.let { run(it, mode) } ?: unsafePackage(pkg)
 
+    /** 通用 shell 命令执行（root/Shizuku 自动选择通道），用于 appops 等系统配置。 */
+    fun execute(cmd: String, mode: Mode = Mode.AUTO): Pair<Boolean, String> = run(cmd, mode)
+
     internal fun forceStopForTest(pkg: String, policy: ProtectedTargets? = null): Pair<Boolean, String> =
         buildForceStopCommand(pkg, policy)?.let { true to it } ?: invalidPackage(pkg)
 

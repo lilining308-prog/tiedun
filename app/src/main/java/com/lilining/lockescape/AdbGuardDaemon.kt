@@ -72,14 +72,25 @@ object AdbGuardDaemon {
             false
         } catch (_: IllegalThreadStateException) {
             true
+        } catch (e: Throwable) {
+            // ShizukuRemoteProcess.exitValue() 在进程未退出时抛的是
+            // IllegalArgumentException("process hasn't exited")，
+            // 而不是 java.lang.Process 的 IllegalThreadStateException —— 闪退根因。
+            if ("hasn't exited" in (e.message ?: "")) {
+                true
+            } else {
+                // 远端已失联/不可判定：清理残留句柄，按未运行处理
+                process = null
+                false
+            }
         }
     }
 
-    /** 拉起守护循环。返回是否成功启动。 */
+    /** 拉起守护循环。返回是否成功启动。任何异常都收敛为 false，绝不让进程闪退。 */
     @Synchronized
     fun start(): Boolean {
         if (isRunning()) return true
-        val p = ShizukuProcess.spawnShell(buildScript()) ?: return false
+        val p = runCatching { ShizukuProcess.spawnShell(buildScript()) }.getOrNull() ?: return false
         discardAsync(p.inputStream)
         discardAsync(p.errorStream)
         process = p
