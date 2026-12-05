@@ -2,7 +2,7 @@
 
 [中文](README.md) | **English**
 
-Android device protection and emergency response tool. When the device is taken over by a lockscreen program or accessibility-service abuse, a **physical key combination** instantly opens the handling console, forces fullscreen interception, and stops, disables, or uninstalls the offending component via Shizuku / root. Built-in blacklist shield, root keeper, and accessibility locking support long-running protection on managed devices.
+Android lockscreen-escape & accessibility shield: one physical key combo opens the rescue console; Shizuku / root force-stops, disables or uninstalls the offending component — with a resident guard against relapse.
 
 ## How it works
 
