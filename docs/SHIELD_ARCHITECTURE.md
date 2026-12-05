@@ -282,8 +282,6 @@ BlockHistory
 - `docs/DEPENDENCY_LICENSES.md`
 - `THIRD_PARTY_NOTICES.md`
 - `NOTICE`
-- `third_party/<库名>/LICENSE`
-- `third_party/<库名>/NOTICE`（上游提供时）
 
 本项目以木兰宽松许可证第 2 版（MulanPSL-2.0）发布（历史版本按 GPL-3.0 分发的授权不撤销）。不复制参考 APK 的代码、资源、布局、类名、方法名或视觉素材，也不把许可证不明的代码作为实现来源。
 
