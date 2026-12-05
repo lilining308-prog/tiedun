@@ -1,0 +1,6 @@
+# HTML must not be long-cached at the edge: users would see stale versions after deploys.
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/shots/*
+  Cache-Control: public, max-age=86400
