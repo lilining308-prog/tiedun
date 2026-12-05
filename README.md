@@ -15,48 +15,6 @@ Android 设备防护与应急处理工具：当设备被锁机程序或无障碍
   → 持续压制可选：2s 循环强停，防止问题组件自动重启
 ```
 
-## 技术选型参考
-
-| 能力块 | 参考项目 | 许可证 | 核实状态 |
-|--------|---------|--------|---------|
-| 物理按键监听 | [F111111shhh/Extinguish](https://github.com/F111111shhh/Extinguish)（fork 自 [Moderpach/Extinguish](https://github.com/Moderpach/Extinguish)） | GPL-3.0 | 已核实 |
-| 全屏覆盖 | [coderlidy/Fake-Lock-Screen](https://github.com/coderlidy/Fake-Lock-Screen) | MIT | 已核实 |
-| root 权限通道 | [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku) | Apache-2.0 | 已核实 |
-| 停用/冻结实现 | [aistra0528/Hail](https://github.com/aistra0528/Hail) | GPL-3.0 | 已核实 |
-
-## 未采用 / 合规排除来源
-
-| 项目 | 风险原因 | 当前处理 |
-|------|----------|----------|
-| [hnpdsyn/PhoneGuard](https://github.com/hnpdsyn/PhoneGuard) | 仓库无 LICENSE 文件，无法确认复制、修改、再分发授权 | 已确认排除：不复制、不改写、不复用源码，也不作为实现依据 |
-| [me.lucky/wasted](https://github.com/me.lucky/wasted) | 仓库当前无法访问（HTTP 404），许可证无法核实 | 已确认排除：不复制、不改写、不复用源码，也不作为实现依据 |
-
-## 上游清单一览
-
-本项目涉及的全部上游来源如下，完整版权与许可文本见 [NOTICE](NOTICE)，逐项合规说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)：
-
-| # | 上游 | 许可证 | 与本项目关系 |
-|---|------|--------|--------------|
-| 1 | F111111shhh/Extinguish | GPL-3.0 | 设计参考：物理按键监听 |
-| 2 | Moderpach/Extinguish | GPL-3.0 | Extinguish 的上游 fork 源 |
-| 3 | coderlidy/Fake-Lock-Screen | MIT | 设计参考：全屏覆盖 |
-| 4 | RikkaApps/Shizuku | Apache-2.0 | 依赖引入：特权命令通道 |
-| 5 | aistra0528/Hail | GPL-3.0 | 设计参考：停用/冻结 |
-| 6 | hnpdsyn/PhoneGuard | 无 LICENSE | **排除**，不得作为实现依据 |
-| 7 | me.lucky/wasted | 无法核实 | **排除**，不得作为实现依据 |
-
-传递依赖（AndroidX / Material / Kotlin / Coroutines 等）逐项清单见 [docs/DEPENDENCY_LICENSES.md](docs/DEPENDENCY_LICENSES.md)，可用 `gradle generateDependencyLicenseReport` 再生。
-
-## 开源许可与合规
-
-- 本项目主许可证为 **木兰宽松许可证第 2 版（MulanPSL-2.0）**（见 [LICENSE](LICENSE)）。
-- 上游参考项目的版权归属与完整许可文本见 [NOTICE](NOTICE)。
-- 所有原创源码按 MulanPSL-2.0 分发，源码文件保留 MulanPSL-2.0 头部声明；资源、构建脚本、文档与 APK 分发材料均随项目发布。
-- 分发 APK 时须提供与该 APK 对应的源码版本、`LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`；仅提供分支链接不足以证明源码对应关系。
-- `hnpdsyn/PhoneGuard` 与 `me.lucky/wasted` 不得复制、改写或直接复用；当前实现仅使用 Android SDK 公开 API、Shizuku 依赖与本项目原创代码。
-- APK 内 `assets/license/` 打包许可与源码获取说明；第三方许可材料目录见 [third_party/](third_party/)。
-- 以 GPL-3.0 发布的历史版本（[deliverables/](deliverables/)、[apk/](apk/)）授权永久有效，不因换标撤销；自本次换标起的新版本按 MulanPSL-2.0 授权。
-
 ## 功能
 
 | 能力 | 说明 |
@@ -99,25 +57,17 @@ gradle :app:assembleDebug
 gradle :app:testDebugUnitTest
 ```
 
-## 状态
+## 依赖与许可
 
-- ✅ 项目骨架（Kotlin + Gradle）
-- ✅ 无障碍服务 + 按键监听
-- ✅ 全屏处理界面
-- ✅ Shizuku/root 处理通道
-- ✅ 前台保活
-- ✅ 系统关键应用黑名单 + 二次确认
-- ✅ 持续压制（常开可选，打开即压制）
-- ✅ 用户白名单 + 系统桌面默认屏蔽
-- ✅ Root 守护监听 + 无障碍锁定（总开关可关）
-- ✅ 开机恢复
-- ✅ 卸载成功返回桌面 / 失败提示
-- ✅ 传递依赖许可清单
-- ✅ 单一桌面快捷方式、原创图标与终端风配色
+- 本项目按 **木兰宽松许可证第 2 版（MulanPSL-2.0）** 发布，全文见 [LICENSE](LICENSE)。
+- 唯一引入的第三方项目：[RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku)（Apache-2.0，root 权限通道，以依赖形式引入），完整许可文本见 [NOTICE](NOTICE)。
+- 传递依赖（AndroidX / Material / Kotlin / Coroutines 等）逐项清单见 [docs/DEPENDENCY_LICENSES.md](docs/DEPENDENCY_LICENSES.md)。
+- 分发 APK 时须提供与该 APK 对应的源码版本、`LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`。
+- APK 内 `assets/license/` 打包许可与源码获取说明；第三方许可材料目录见 [third_party/](third_party/)。
 
 ## 设计说明
 
-本项目为原创实现：界面、图标、文案与代码结构均独立设计，不复制任何参考项目的源码、布局或视觉资源。上表中的上游仅作为能力思路与许可证义务的来源记录。
+本项目为原创实现：界面、图标、文案与代码结构均独立设计，未复制任何第三方项目源码。
 
 安全边界：
 
@@ -127,4 +77,4 @@ gradle :app:testDebugUnitTest
 
 ---
 
-本项目按木兰宽松许可证第 2 版（MulanPSL-2.0）发布，欢迎修改与扩展，请保留版权声明与上游声明，修改后标注改动，并按 [LICENSE](LICENSE) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 履行相应义务。
+本项目按木兰宽松许可证第 2 版（MulanPSL-2.0）发布，欢迎修改与扩展，请保留版权声明，修改后标注改动，并按 [LICENSE](LICENSE) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 履行相应义务。
