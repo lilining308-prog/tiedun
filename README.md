@@ -1,3 +1,4 @@
+QQ群 https://qm.qq.com/q/msNIXckO1W
 官网 https://tiedun.dpdns.org/
 # tiedun 铁盾
 
