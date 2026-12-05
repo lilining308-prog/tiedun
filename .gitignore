@@ -24,3 +24,9 @@ apk/_legacy-original-layout/
 deliverables/apk/**/*.apk
 
 .memsearch/
+
+# 本地脚本/缓存/临时件（可能含密钥，严禁提交）
+/_*
+/.wrangler/
+/__pycache__/
+/py311/
