@@ -30,3 +30,4 @@ deliverables/apk/**/*.apk
 /.wrangler/
 /__pycache__/
 /py311/
+/index.html
