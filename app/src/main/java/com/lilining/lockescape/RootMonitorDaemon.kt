@@ -46,17 +46,10 @@ object RootMonitorDaemon {
     private const val PKG = "com.lilining.lockescape"
     private const val SERVICE_COMPONENT = "com.lilining.lockescape/.EscapeAccessibilityService"
 
-    @Volatile
-    private var process: Process? = null
-
+    /** 守护是否在跑：状态脚本每 2 秒刷新一次状态文件，7 秒内视为存活。 */
     fun isRunning(): Boolean {
-        val p = process ?: return false
-        return try {
-            p.exitValue()
-            false
-        } catch (_: IllegalThreadStateException) {
-            true
-        }
+        val status = File("/data/data/$PKG/files", STATUS_NAME)
+        return status.exists() && System.currentTimeMillis() - status.lastModified() < 7_000L
     }
 
     /** 写入 Keeper 开关标记（1=开启无障碍锁定，0=关闭）。 */
@@ -79,26 +72,21 @@ object RootMonitorDaemon {
         stop.delete()
         if (!keeper.exists()) keeper.writeText("0")
         script.writeText(buildScript(status.absolutePath, keeper.absolutePath, stop.absolutePath, log.absolutePath))
-        return try {
-            val p = Runtime.getRuntime().exec(arrayOf("su", "-c", "sh ${script.absolutePath}"))
-            drainAsync(p.inputStream)
-            drainAsync(p.errorStream)
-            process = p
-            true
-        } catch (_: Exception) {
-            process = null
-            false
-        }
+        // 统一走执行引擎：setsid + & 拉起孤儿循环，与调用方进程解耦
+        return runCatching {
+            val (ok, _) = ShellExecutor.execute(
+                "setsid sh ${script.absolutePath} >/dev/null 2>&1 &",
+                ShellExecutor.Mode.ROOT
+            )
+            ok
+        }.getOrDefault(false)
     }
 
-    /** 停止守护进程。先写停止标记，再结束 su 进程。 */
+    /** 停止守护进程。先写停止标记（脚本 2 秒内自退出），再经引擎补一刀 pkill。 */
     @Synchronized
     fun stop(context: Context) {
         runCatching { file(context, STOP_NAME).writeText("1") }
-        process?.let { p ->
-            runCatching { p.destroy() }
-        }
-        process = null
+        runCatching { ShellExecutor.execute("pkill -f root_monitor.sh", ShellExecutor.Mode.ROOT) }
     }
 
     /** 读取守护进程最近一次写出的前台窗口摘要。 */
@@ -118,19 +106,6 @@ object RootMonitorDaemon {
 
     private fun file(context: Context, name: String): File =
         File(context.filesDir, name)
-
-    private fun drainAsync(stream: java.io.InputStream) {
-        Thread {
-            runCatching {
-                BufferedReader(InputStreamReader(stream)).use { reader ->
-                    while (reader.readLine() != null) { /* discard */ }
-                }
-            }
-        }.apply {
-            isDaemon = true
-            start()
-        }
-    }
 
     /**
      * 生成守护脚本。

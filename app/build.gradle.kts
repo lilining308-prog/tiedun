@@ -19,6 +19,20 @@ android {
         targetSdk = 34
         versionCode = 30
         versionName = "3.0"
+
+        // C 执行引擎（shell_engine.c）：批量命令单进程灌入执行
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
+    }
+
+    ndkVersion = "27.2.12479018"
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     buildTypes {

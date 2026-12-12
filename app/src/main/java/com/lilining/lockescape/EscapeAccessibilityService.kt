@@ -216,20 +216,21 @@ class EscapeAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * 强停升级链：标准 am force-stop 失败（或目标仍存活）时，
-     * 直接上最暴力的 SIGKILL 全进程链（kill -9，两轮补杀）。
+     * 强停升级链：整批强停指令一次性灌入执行引擎，全部顺序执行
+     * （am kill → SIGKILL 全进程扫 → am force-stop 两轮补杀）。
      * 判定不看命令返回值：停止之后立刻查看，以实际进程消失为准。
      */
     private fun forceStopHard(target: String): Pair<Boolean, String> {
-        val (stdOk, stdMsg) = runCatching {
-            ShellExecutor.execute("am force-stop $target", ShellExecutor.Mode.AUTO)
-        }.getOrElse { false to (it.message ?: "异常") }
-        if (awaitDead(target)) return true to "am force-stop"
-        runCatching { ShellExecutor.execute(killChainCommand(target), ShellExecutor.Mode.AUTO) }
+        val results = runCatching {
+            ShellExecutor.executeBatch(killChainBatch(target), ShellExecutor.Mode.AUTO)
+        }.getOrDefault(emptyList())
+        if (awaitDead(target)) return true to "强停链完成（${results.size} 条指令全部执行）"
+        // 复核补刀：再灌一轮整批强停
+        runCatching { ShellExecutor.executeBatch(killChainBatch(target), ShellExecutor.Mode.AUTO) }
         return if (awaitDead(target)) {
             true to "SIGKILL 强杀"
         } else {
-            false to "force-stop：$stdMsg"
+            false to (results.lastOrNull()?.second ?: "目标仍在运行")
         }
     }
 
@@ -421,11 +422,23 @@ class EscapeAccessibilityService : AccessibilityService() {
         /** 紧急模式延迟复检间隔：强停后 3 秒再验尸确认。 */
         const val VERIFY_DELAY_MS = 3000L
 
-        /** 暴力强杀链：am kill + 两轮 SIGKILL（kill -9）扫射目标全部进程。 */
+        /**
+         * 整批强停指令：一次性灌入执行引擎，全部顺序执行。
+         * am kill → SIGKILL 全进程扫 → 补一轮 SIGKILL → am force-stop 两轮补杀。
+         */
+        internal fun killChainBatch(target: String): List<String> = listOf(
+            "am kill $target 2>/dev/null",
+            "for p in \$(pidof $target 2>/dev/null); do kill -9 \$p 2>/dev/null; done",
+            "sleep 1",
+            "for p in \$(pidof $target 2>/dev/null); do kill -9 \$p 2>/dev/null; done",
+            "am force-stop $target 2>/dev/null",
+            "sleep 1",
+            "am force-stop $target 2>/dev/null",
+            "for p in \$(pidof $target 2>/dev/null); do kill -9 \$p 2>/dev/null; done"
+        )
+
+        /** 暴力强杀链（合并文本形态，测试与日志用）。 */
         internal fun killChainCommand(target: String): String =
-            "am kill $target 2>/dev/null; " +
-                "for p in \$(pidof $target 2>/dev/null); do kill -9 \$p 2>/dev/null; done; " +
-                "sleep 1; " +
-                "for p in \$(pidof $target 2>/dev/null); do kill -9 \$p 2>/dev/null; done"
+            killChainBatch(target).joinToString("; ")
     }
 }

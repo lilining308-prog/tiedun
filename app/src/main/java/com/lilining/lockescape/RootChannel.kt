@@ -23,10 +23,8 @@ import java.io.InputStreamReader
 object RootChannel {
     fun probe(): Result {
         return try {
-            val process = Runtime.getRuntime().exec(arrayOf("su", "-c", "id"))
-            val output = BufferedReader(InputStreamReader(process.inputStream)).use { it.readText() }
-            val exit = process.waitFor()
-            if (exit == 0 && output.contains("uid=0")) Result(true, "Root 可用")
+            val (ok, output) = ShellExecutor.execute("id", ShellExecutor.Mode.ROOT)
+            if (ok && output.contains("uid=0")) Result(true, "Root 可用")
             else Result(false, "Root 未授权")
         } catch (_: Exception) {
             Result(false, "未找到可用 su")

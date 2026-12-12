@@ -17,8 +17,6 @@
 package com.lilining.lockescape
 
 import android.content.Context
-import java.io.BufferedReader
-import java.io.InputStreamReader
 
 /**
  * ADB 无障碍守护：常驻 sh 循环每 2 秒校验 enabled_accessibility_services，
@@ -72,17 +70,13 @@ object AdbGuardDaemon {
     fun start(context: Context): Boolean {
         if (isRunning(context)) return true
         if (rootUsable()) {
-            runCatching {
-                val p = Runtime.getRuntime().exec(arrayOf("su", "-c", startCommand()))
-                p.errorStream.bufferedReader().use { it.readText() }
-                p.waitFor()
-            }
+            runCatching { ShellExecutor.execute(startCommand(), ShellExecutor.Mode.ROOT) }
             if (awaitAlive()) {
                 channel = "root"
                 return true
             }
         }
-        runCatching { ShizukuProcess.runForOutput(startCommand()) }
+        runCatching { ShellExecutor.execute(startCommand(), ShellExecutor.Mode.AUTO) }
         if (awaitAlive()) {
             channel = "Shizuku"
             return true
@@ -144,19 +138,18 @@ object AdbGuardDaemon {
         "done"
     ).joinToString("\n")
 
-    /** 执行一条 shell 命令并读回输出（root 优先，Shizuku 兜底）；失败返回 null。 */
+    /** 执行一条 shell 命令并读回输出（统一走执行引擎：root 优先，Shizuku 兜底）；失败返回 null。 */
     private fun exec(command: String): String? {
         if (rootUsable()) {
-            val out = runCatching {
-                val p = Runtime.getRuntime().exec(arrayOf("su", "-c", command))
-                val text = p.inputStream.bufferedReader().use { it.readText() }
-                p.errorStream.bufferedReader().use { it.readText() }
-                val code = p.waitFor()
-                if (code == 0) text else null
-            }.getOrNull()
-            if (out != null) return out
+            val (ok, msg) = runCatching {
+                ShellExecutor.execute(command, ShellExecutor.Mode.ROOT)
+            }.getOrDefault(false to "")
+            if (ok) return msg
         }
-        return runCatching { ShizukuProcess.runForOutput(command).output }.getOrNull()
+        val (ok2, msg2) = runCatching {
+            ShellExecutor.execute(command, ShellExecutor.Mode.AUTO)
+        }.getOrDefault(false to "")
+        return if (ok2) msg2 else null
     }
 
     /** su 是否可用（缓存 30 秒，避免频繁探测）。 */
@@ -170,10 +163,8 @@ object AdbGuardDaemon {
         val now = System.currentTimeMillis()
         if (now - rootCheckAt < 30_000L) return rootOk
         rootOk = runCatching {
-            val p = Runtime.getRuntime().exec(arrayOf("su", "-c", "echo TD_OK"))
-            val out = p.inputStream.bufferedReader().use { it.readText() }
-            p.waitFor()
-            out.contains("TD_OK")
+            val (ok, msg) = ShellExecutor.execute("echo TD_OK", ShellExecutor.Mode.ROOT)
+            ok && "TD_OK" in msg
         }.getOrDefault(false)
         rootCheckAt = now
         return rootOk

@@ -47,16 +47,13 @@ object AdbAccessibilityLock {
     }
 
     /**
-     * 统一执行入口：优先 Shizuku；Shizuku 不可用时回退 ShellExecutor
-     * （root 对应用可见的设备可直接 su），避免“只认 Shizuku”造成通道死锁。
+     * 统一执行入口：全部走执行引擎（引擎内自动择 Shizuku / root 通道），
+     * 避免“只认 Shizuku”造成通道死锁。
      */
-    private fun exec(command: String): ShizukuProcess.CmdResult =
-        if (isShizukuReady()) {
-            ShizukuProcess.runForOutput(command)
-        } else {
-            val (ok, output) = ShellExecutor.execute(command, ShellExecutor.Mode.AUTO)
-            ShizukuProcess.CmdResult(ok, output)
-        }
+    private fun exec(command: String): ShizukuProcess.CmdResult {
+        val (ok, output) = ShellExecutor.execute(command, ShellExecutor.Mode.AUTO)
+        return ShizukuProcess.CmdResult(ok, output)
+    }
 
     private fun channelHint(get: ShizukuProcess.CmdResult): String =
         "执行通道不可用：请点「2. 授权 Shizuku」并允许" +
