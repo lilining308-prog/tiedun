@@ -4,6 +4,10 @@
 build/
 app/build/
 
+# NDK/CMake（C 执行引擎构建缓存）
+app/.cxx/
+app/.externalNativeBuild/
+
 # Local configuration (machine-specific)
 local.properties
 
