@@ -1,3 +1,5 @@
+Telegram https://t.me/+3iWCbisyKSQyZWNl
+Website https://tiedun.kytee.win/
 # tiedun 铁盾
 
 [中文](README.md) | **English**
