@@ -1,4 +1,5 @@
 QQ群 https://qm.qq.com/q/msNIXckO1W
+Telegram https://t.me/+3iWCbisyKSQyZWNl
 官网 https://tiedun.kytee.win/
 # tiedun 铁盾
 
