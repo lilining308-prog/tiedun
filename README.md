@@ -1,5 +1,5 @@
 QQ群 https://qm.qq.com/q/msNIXckO1W
-官网 https://tiedun.dpdns.org/
+官网 https://tiedun.kytee.win/
 # tiedun 铁盾
 
 **中文** | [English](README_EN.md)
